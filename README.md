@@ -214,3 +214,7 @@ python3 tests/test_ai_analysis.py
 
 This repository tracks the `outputs/` folder in git so the deliverable CSVs are included alongside the code.
 If you re-run the scraper/analysis scripts, the CSVs in `outputs/` will be regenerated.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The NAU prefix PDF and the scraped catalog data belong to Northern Arizona University and are included for reference only.
