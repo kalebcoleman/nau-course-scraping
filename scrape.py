@@ -12,7 +12,7 @@ flag is provided.
 
 Key functionalities:
 - Scrapes course details for specified academic terms.
-- Handles pagination and dynamic content loading.
+- Waits for dynamically loaded result lists and course pages.
 - Saves data to a CSV file (`outputs/nau_courses.csv`).
 - Logs course prefixes that yield no results (`outputs/nau_empty_prefixes.csv`).
 - Supports headless (default) and headed browser modes for scraping.
@@ -26,7 +26,7 @@ import re
 import time
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
-from typing import Dict, List, Literal, Optional
+from typing import List, Literal, Optional
 
 from selenium import webdriver
 from selenium.webdriver.common.by import By
@@ -228,30 +228,6 @@ def load_prefixes(path: str) -> List[str]:
         unique.append(p)
         seen.add(p)
     return unique
-
-
-def write_csv(rows: Dict[str, Dict]):
-    """
-    Writes the given course data to the main CSV file.
-
-    This function overwrites the entire file to ensure consistency.
-
-    Args:
-        rows (Dict[str, Dict]): A dictionary of course data, where keys are
-                                course URLs.
-    """
-    if not rows:
-        return
-
-    ensure_output_dirs()
-
-    # The fieldnames are derived from the Course dataclass for stability.
-    fieldnames = [field.name for field in fields(Course)]
-
-    with open(CSV_PATH, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(rows.values())
 
 
 def open_append_writer(fieldnames: List[str]) -> tuple[csv.DictWriter, object]:

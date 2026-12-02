@@ -5,9 +5,9 @@ This script uses the `pdfplumber` library to read a PDF file containing a table
 of course prefixes and their corresponding subjects. It then uses regular
 expressions to find and extract these prefixes.
 
-The main purpose of this script is to generate the `PREFIXES` list used in the
-main `scrape.py` scraping script. When run as a standalone script, it prints
-the extracted prefixes to the console in a Python list format.
+The main purpose of this script is to generate `data/prefixes.json`, which the
+main `scrape.py` scraping script reads. When run as a standalone script, it
+overwrites that JSON file with the prefixes found in the PDF.
 """
 import json
 import re
