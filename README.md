@@ -14,37 +14,61 @@ The primary goal of this project is to gather a comprehensive dataset of all cou
 - Keeps a log of course prefixes that did not return any results (`outputs/nau_empty_prefixes.csv`).
 - Supports both headless and headed browser operation for debugging.
 - Can overwrite existing data or incrementally scrape only new courses.
+- Flags AI-related and ethics-related courses with keyword, context-gated and fuzzy matching (see [AI Curriculum Analysis](#ai-curriculum-analysis)).
+- R Markdown reports (`report.Rmd`, `ai_candidates_report.Rmd`) with the rendered PDFs committed.
+
+## Data Snapshot
+
+The committed CSVs in `outputs/` are a one-time snapshot. They cover the **Fall 2025** and
+**Spring 2026** terms (catalog year 2025-2026) and were scraped and committed between
+late January and early February 2026. The NAU catalog site may have changed since then, so
+course details, term codes, and the page structure that `scrape.py` relies on may no longer match. Expect to update
+`TERM_CODES` (and possibly the CSS/XPath selectors) in `scrape.py` before scraping again.
 
 ## Project Structure
 
 ```
 .
-├── course_prefix.py         # Script to extract course prefixes from the PDF.
-├── data/                    # Input data (PDF + prefixes list).
+├── course_prefix.py          # Extracts course prefixes from the PDF into data/prefixes.json.
+├── scrape.py                 # The main web scraping script.
+├── ai_analysis.py            # High-precision AI + ethics flags and summary CSVs.
+├── ai_analysis_broad.py      # Broad (recall-first) AI candidate search.
+├── ethics_analysis.py        # Ethics-only subset (also imported by ai_analysis.py).
+├── data/                     # Input data (PDF + prefixes list).
 │   ├── Course-Numbering-and-Prefixes.pdf
 │   └── prefixes.json
-├── scrape.py                # The main web scraping script.
-├── outputs/                 # Output folder for scraper + analysis CSVs.
-│   ├── nau_courses.csv       # Scraped course data.
-│   └── nau_empty_prefixes.csv # Log of prefixes with no courses.
-└── README.md                # This file.
+├── outputs/                  # Scraper + analysis CSVs (see Output Files below).
+│   ├── nau_courses.csv        # Scraped course data.
+│   ├── nau_empty_prefixes.csv # Log of prefixes with no courses.
+│   └── ...                    # Analysis outputs.
+├── tests/
+│   └── test_ai_analysis.py   # Small tests for the analysis scripts.
+├── report.Rmd / report.pdf   # Main AI & ethics analysis report.
+├── ai_candidates_report.Rmd / ai_candidates_report.pdf  # Appendix listing broad AI candidates.
+├── ai_candidates_for_rmd.csv # Course list (prefix, number, title, description); not read by any script.
+├── LICENSE
+└── README.md                 # This file.
 ```
 
 ## Setup
 
 1.  **Clone the repository:**
     ```bash
-    git clone <repository-url>
-    cd nau_course_scraping
+    git clone https://github.com/kalebcoleman/nau-course-scraping.git
+    cd nau-course-scraping
     ```
 
 2.  **Install dependencies:**
-    This project requires Python 3 and the following libraries: `selenium`, `pdfplumber`. You will also need to have Google Chrome and the corresponding ChromeDriver installed.
+    This project requires Python 3 and the following libraries: `selenium`, `pdfplumber` (scraping),
+    plus `pandas` and `thefuzz` (analysis). You will also need to have Google Chrome and the corresponding
+    ChromeDriver installed (recent Selenium versions can download a matching driver automatically).
 
     You can install the Python libraries using pip:
     ```bash
-    pip install selenium pdfplumber
+    pip install selenium pdfplumber pandas "thefuzz[speedup]"
     ```
+
+Run all scripts from the repository root; they use relative paths such as `data/` and `outputs/`.
 
 ## How to Run
 
@@ -62,6 +86,10 @@ python3 course_prefix.py
 ```
 
 This will write `data/prefixes.json`.
+
+> **Note:** this overwrites `data/prefixes.json`. The committed file also contains three prefixes
+> that are not in the PDF and were added by hand (`MRE`, `BAN`, `STAT`). If you re-run this
+> script, add them back (or any other missing prefixes) before scraping.
 
 ### 2. `scrape.py`
 
@@ -85,6 +113,14 @@ This will run the scraper in headless mode and will not overwrite existing data 
     ```bash
     python3 scrape.py --no-headless
     ```
+
+-   `--prefixes PATH`: Use a different JSON file of course prefixes (default: `data/prefixes.json`).
+    ```bash
+    python3 scrape.py --prefixes path/to/prefixes.json
+    ```
+
+The terms to scrape are set in the `TERM_CODES` dictionary at the top of `scrape.py`
+(currently Fall 2025 and Spring 2026).
 
 ## Output Files
 
@@ -112,6 +148,10 @@ To identify AI-related courses and summarize the curriculum coverage, use the an
 ```bash
 python3 ai_analysis.py
 ```
+
+Both analysis scripts read `outputs/nau_courses.csv` by default (`--input-courses` changes it), and
+`ai_analysis.py` also accepts `--output-dir`, `--fuzzy-threshold`, `--disable-fuzzy`, and column-name
+overrides (run with `--help` for the full list).
 
 This produces (in `outputs/`):
 
@@ -198,19 +238,32 @@ also apply to many `599` and `699` level special topics courses).
 ### Dependencies
 
 ```bash
-pip install pandas thefuzz[speedup]
+pip install pandas "thefuzz[speedup]"
+```
+
+## Reports (R Markdown)
+
+`report.Rmd` (main analysis) and `ai_candidates_report.Rmd` (appendix of broad AI candidates)
+read the CSVs in `outputs/`. The rendered `report.pdf` and `ai_candidates_report.pdf` are committed.
+To re-render them you need R with `rmarkdown`, `knitr`, and `dplyr`, plus a LaTeX install, then run
+from the repository root:
+
+```bash
+Rscript -e 'rmarkdown::render("report.Rmd")'
+Rscript -e 'rmarkdown::render("ai_candidates_report.Rmd")'
 ```
 
 ## Running Tests
 
 The repo includes a small test file that checks normalization, context gating, and
-dedup/flag behavior on a tiny synthetic CSV.
+dedup/flag behavior on a tiny synthetic CSV. Run it from the repository root (the tests are
+skipped if `pandas`/`thefuzz` are not installed). It does not touch the network or the scraper.
 
 ```bash
 python3 tests/test_ai_analysis.py
 ```
 
-## Notes for GitHub
+## Committed Data
 
 This repository tracks the `outputs/` folder in git so the deliverable CSVs are included alongside the code.
 If you re-run the scraper/analysis scripts, the CSVs in `outputs/` will be regenerated.
